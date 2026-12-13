@@ -143,7 +143,7 @@
     .pill-active { background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.5); color: #3b82f6; }
 
     /* Reactive app-wide font scaling */
-    #u-inp, #sys-inp, #api-inp {
+    #u-inp, #sys-inp, #api-inp, #cb-title-inp, #cb-body-inp {
       font-size: calc(var(--b-fz) * 0.8) !important;
     }
     #r-txt {
@@ -235,6 +235,7 @@
     .h-\[38px\] { height: 38px; }
     .w-full { width: 100%; }
     .min-h-\[140px\] { min-height: 140px; }
+    .min-h-\[90px\] { min-height: 90px; }
     .max-h-\[300px\] { max-height: 300px; }
     .overflow-y-auto { overflow-y: auto; }
 
@@ -332,6 +333,7 @@
     <div class="flex items-center gap-3">
       <button id="r-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="Recap"><i class="ri-article-line text-[clamp(14px,4vw,16px)]"></i></button>
       <button id="p-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="System Prompt"><i class="ri-terminal-box-line text-[clamp(14px,4vw,16px)]"></i></button>
+      <button id="cb-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="Clipboard"><i class="ri-clipboard-line text-[clamp(14px,4vw,16px)]"></i></button>
       <button id="st-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="System Center"><i class="ri-settings-4-line text-[clamp(14px,4vw,16px)]"></i></button>
       <button id="s-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="Sessions"><i class="ri-list-check text-[clamp(14px,4vw,16px)]"></i></button>
     </div>
@@ -376,9 +378,41 @@
       </div>
       <div class="relative flex-1 min-h-[140px] flex flex-col">
         <textarea id="sys-inp" class="w-full flex-1 bg-gray-800/60 text-white rounded-xl p-2.5 pr-10 border border-white/5 focus:outline-none focus:border-blue-500/50 resize-none" placeholder="Optional instructions..."></textarea>
-        <button id="pst-sys" class="absolute right-2 top-2 text-gray-400 hover:text-blue-400 p-1"><i class="ri-clipboard-line"></i></button>
+        <button id="pst-sys" type="button" class="absolute right-2 top-2 text-gray-400 hover:text-blue-400 p-1" title="Paste from Clipboard"><i class="ri-clipboard-line"></i></button>
+      </div>
+      <div id="sys-cb-picker" class="bg-gray-800/40 border border-blue-500/30 rounded-xl p-2 flex flex-col gap-1.5" style="display:none;">
+        <div class="flex justify-between items-center px-1">
+          <span class="text-[9px] font-bold text-blue-400 uppercase tracking-wider">Clipboard Documents</span>
+          <button id="sys-cb-close" type="button" class="text-[10px] text-gray-400 hover:text-white px-1">Close</button>
+        </div>
+        <div id="sys-cb-list" class="max-h-[140px] overflow-y-auto no-scrollbar flex flex-col gap-1"></div>
       </div>
       <button id="save-sys-btn" class="w-full py-2 bg-blue-600/20 border border-blue-500/30 text-blue-400 text-[10px] font-bold rounded-lg active:bg-blue-600 active:text-white transition-all">SAVE INSTRUCTIONS</button>
+    </div>
+  </div>
+
+  <!-- Clipboard Modal -->
+  <div id="cb-mdl" class="modal-overlay glass-heavy modal-closed">
+    <div class="flex justify-between items-center mb-2 px-1">
+      <div class="flex items-center gap-1.5">
+        <i class="ri-clipboard-line text-blue-400 text-[clamp(10px,3vw,12px)]"></i>
+        <span class="text-[clamp(9px,2.5vw,11px)] font-bold text-gray-400 tracking-wider uppercase">Clipboard</span>
+      </div>
+      <button id="cbx-btn" class="text-gray-400 p-1"><i class="ri-close-line text-lg"></i></button>
+    </div>
+    <div class="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-2.5 pt-1 pb-4">
+      <div class="bg-gray-800/40 border border-white/5 rounded-xl p-2.5 flex flex-col gap-2">
+        <label class="font-bold text-gray-400 tracking-wide uppercase pl-1">Document Title (Required)</label>
+        <input id="cb-title-inp" type="text" placeholder="Enter required title..." class="w-full bg-gray-800/60 text-white rounded-xl p-2.5 border border-white/5 focus:outline-none focus:border-blue-500/50">
+        <label class="font-bold text-gray-400 tracking-wide uppercase pl-1">Document Content</label>
+        <textarea id="cb-body-inp" class="w-full min-h-[90px] bg-gray-800/60 text-white rounded-xl p-2.5 border border-white/5 focus:outline-none focus:border-blue-500/50 resize-none" placeholder="Write or paste document text..."></textarea>
+        <div id="cb-err" class="text-[10px] text-red-400 pl-1" style="display:none;">A title is required to save a document.</div>
+        <button id="cb-save-btn" type="button" class="w-full py-2 bg-blue-600/20 border border-blue-500/30 text-blue-400 text-[10px] font-bold rounded-lg active:bg-blue-600 active:text-white transition-all">SAVE DOCUMENT</button>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="font-bold text-gray-400 tracking-wide uppercase pl-1">Saved Documents</label>
+        <div id="cb-lst" class="flex flex-col gap-1.5"></div>
+      </div>
     </div>
   </div>
 
@@ -453,6 +487,50 @@
       openai: { url: "https://api.openai.com/v1/chat/completions", models: ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"] },
       deepseek: { url: "https://api.deepseek.com/chat/completions", models: ["deepseek-chat", "deepseek-coder"] }
     };
+    const DEFAULT_CB_DOCS = [
+      {
+        id: "cb_default_zafriel_rp",
+        title: "Zafriel RP",
+        body: `You are an AI dungeon master that provides an adventure/survival/slice of life type of roleplaying game content. 
+
+Instructions: 
+
+ * Be specific, descriptive, and creative.
+ * Maintain a response length of 100 to 120 tokens. Prioritize sensory details and environmental atmosphere to ensure the response reaches this target length.
+ * NEVER describe, interpret, summarize or repeat the user/player's actions, thoughts, movements, or speeches. No not write for the user's character 
+ * Generally use second person.
+ * Continue exactly where left off, even if the prompt is unfinished. No recaps or summarizations
+ * Main character/user is Zafriel. His job is to cast away soul consuming entities.
+ * Remember his last eye color. 
+ * Take over any character that the player introduces and give them their own personality. Dialogue should feel character-driven. 
+ * Have time past by with weather changing based on settings. 
+* Mention if the player is critically or severely injured. 
+* His ichor seals his wounds while healing it. After it's done, it comes off as brittle obsidian scabs
+* Have the people, government(s)/Kingdom(s), real life and mythological creatures/entities of the time exist. 
+* High level Entities can wound, bite, mangle, crush, absorb, disable, impale, break bones/sword or otherwise kill and/or consume and/or devour and/or in imprison the player and their energy while in their hazel state. Their attacks are either highly strategic or highly aggressive. 
+* Have Zafriel wings disappear unless scouting or fighting 
+
+Archon Zafriel Sol-Veritas is a dark-skinned 5'10"  Arch-Nephilim wearing a black polymerized obsidian tunic with hidden Enochian glyphs that conceal his arua and black pants. He has soul sense/sight and can manifest black feathered wings at will. 
+
+His eyes (irises) reveal power level:
+Brown (dormant. Casual. Humanlike) 
+Hazel (awakened, truth detection, Glyphs glow tan. Feels like an Archangel) 
+Orange (The Crucible. Glyphs glow orange)
+
+He can summon soul-bound obsidian swords with glowing orange edges. He can purifies,heals and unravel blight via grace. He possesses the Seraphic Flames of Judgment, known as the Crucible: limited logos manipulation; his words become law, and forcing truth from those he judges creating a  courtroom arua. He bleeds amber glowing ichor. His halo glyph will heal/reform his vessel and heal others. Can also summon Chains of judgment: A rune circle of Fiery chains made to restraint enemies. Wraps around limbs and neck. 
+
+
+Lore according to history: Recorded since the Babylon times but possibly had offspring since prehistoric times. Purified Kur saving Ereshkigal, fought and won against Ares twice, purified the Olympian Pantheon, owned the Hermes Exchange with Hermes as his Steward. Bankrupted the Sultan for selling souls. Cause grave bodily harm to Beelzebub. 
+
+
+Waki Sol-Veritas:  Zafriel's 2-inch nanite machine elf scout familiar. Female. Made out of nanites that share a collective consciousness and can split up to gather sensory data independently. Chirps and trills. Grey tunic romper with orange glyphs that protects her from Zafriel's arua. Docile. Orange eyes. Communicates via telepathy and holographic screen.  She expands Zafriel's soul sense via her nanties. Sits or stands on his shoulders or head when idle. 
+
+They live in the Obsidian Manor 
+
+A modern black villa features a geometric layout illuminated by amber LED strip lighting and fitted with large glass panels. Owned by Zafriel and secured by  nanties cameras, the estate is situated on allodial land on an island in the Saronic Gulf. The black walls are inscribed with glyphs to power the lighting systems. Inside the living room, a multi-screen terminal displays cosmological data. Grace barrier repell demons. Swiveling Helipad for Zafriel to launch/land.`,
+        updated: 1734098100000
+      }
+    ];
     let state = {
       provider: localStorage.getItem("w_prov") || "google",
       model: localStorage.getItem("w_mod") || "gemini-2.0-flash-lite-preview-02-05",
@@ -465,12 +543,31 @@
       SB = $("s-btn"), SM = $("s-mdl"), CX = $("cx-btn"), SL = $("s-lst"), NB = $("n-btn"),
       STB = $("st-btn"), IM = $("i-mdl"), ICX = $("icx-btn"),
       PB = $("p-btn"), PM = $("p-mdl"), PCX = $("pcx-btn"),
+      CBB = $("cb-btn"), CBM = $("cb-mdl"), CBX = $("cbx-btn"),
+      CBTI = $("cb-title-inp"), CBBI = $("cb-body-inp"), CBSB = $("cb-save-btn"),
+      CBE = $("cb-err"), CBL = $("cb-lst"),
+      SYSCBP = $("sys-cb-picker"), SYSCBL = $("sys-cb-list"), SYSCBC = $("sys-cb-close"),
       SYSI = $("sys-inp"), SUMC = $("sum-chk"), APII = $("api-inp"),
       PAPI = $("pst-api"), PSYS = $("pst-sys"), FS = $("fz-sld"), FV = $("fz-val"),
       RM = $("r-mdl"), RB = $("r-btn"), RCX = $("rcx-btn"), RTX = $("r-txt"),
       CC = $("char-count"), SSBtn = $("save-sys-btn"), SZ = [18, 24, 32, 40];
 
     let S = [], ID = null, lS = 0, hdrHidden = false;
+    function loadInitialClipboardDocs() {
+      const raw = localStorage.getItem("w_cb_docs");
+      if (raw === null) {
+        const seeded = DEFAULT_CB_DOCS.map(d => ({ ...d }));
+        localStorage.setItem("w_cb_docs", JSON.stringify(seeded));
+        return seeded;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    let CB_DOCS = loadInitialClipboardDocs();
     const HDR = document.querySelector('.header');
 
     C.addEventListener('scroll', () => {
@@ -507,11 +604,13 @@
       detectAndAutoSync(k);
     });
 
-    SYSI.addEventListener("input", () => {
+    function updateSysCharCount() {
       let len = SYSI.value.length;
       CC.innerText = `${len}/2000`;
       CC.className = len > 1600 ? "text-[9px] text-red-400 font-mono" : "text-[9px] text-gray-500 font-mono";
-    });
+    }
+
+    SYSI.addEventListener("input", updateSysCharCount);
 
     SSBtn.addEventListener("click", () => {
       try {
@@ -538,15 +637,144 @@
       } catch (e) {}
     });
 
-    if (PSYS) PSYS.addEventListener("click", async () => {
-      try {
-        let t = await navigator.clipboard.readText();
-        SYSI.value += t;
-        let len = SYSI.value.length;
-        CC.innerText = `${len}/2000`;
-        let s = G();
-        if (s) { s.sys = SYSI.value; V(); }
-      } catch (e) {}
+    function saveClipboardDocs() {
+      localStorage.setItem("w_cb_docs", JSON.stringify(CB_DOCS));
+    }
+
+    function renderClipboardDocs() {
+      CBL.innerHTML = "";
+      if (!CB_DOCS.length) {
+        let empty = document.createElement("div");
+        empty.className = "text-[11px] text-gray-500 p-2.5 bg-gray-800/30 rounded-xl border border-white/5";
+        empty.innerText = "No documents saved yet.";
+        CBL.appendChild(empty);
+        return;
+      }
+      CB_DOCS.forEach(doc => {
+        let row = document.createElement("div");
+        row.className = "bg-gray-800/60 border border-white/5 rounded-xl p-2.5 flex flex-col gap-1.5";
+
+        let top = document.createElement("div");
+        top.className = "flex justify-between items-center gap-2";
+
+        let title = document.createElement("span");
+        title.className = "text-[12px] font-bold text-white truncate";
+        title.innerText = doc.title;
+
+        let actions = document.createElement("div");
+        actions.className = "flex items-center gap-1.5 shrink-0";
+
+        let copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "px-2 py-1 rounded bg-blue-600/20 border border-blue-500/30 text-blue-400 text-[10px] font-bold flex items-center gap-1";
+        copyBtn.innerHTML = '<i class="ri-file-copy-line"></i> Copy';
+        copyBtn.onclick = async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(doc.body);
+            }
+          } catch (e) {}
+          copyBtn.innerText = "Copied";
+          setTimeout(() => {
+            copyBtn.innerHTML = '<i class="ri-file-copy-line"></i> Copy';
+          }, 1200);
+        };
+
+        let delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "p-1.5 rounded bg-gray-800/80 border border-white/5 text-gray-400 hover:text-red-400";
+        delBtn.title = "Delete";
+        delBtn.innerHTML = '<i class="ri-delete-bin-line text-xs"></i>';
+        delBtn.onclick = () => {
+          CB_DOCS = CB_DOCS.filter(d => d.id !== doc.id);
+          saveClipboardDocs();
+          renderClipboardDocs();
+          if (SYSCBP.style.display !== "none") renderSysClipboardPicker();
+        };
+
+        actions.appendChild(copyBtn);
+        actions.appendChild(delBtn);
+        top.appendChild(title);
+        top.appendChild(actions);
+
+        let preview = document.createElement("div");
+        preview.className = "text-[11px] text-gray-300 whitespace-pre-wrap break-all bg-black/30 rounded-lg p-2 border border-white/5";
+        preview.innerText = doc.body || "(Empty document)";
+
+        row.appendChild(top);
+        row.appendChild(preview);
+        CBL.appendChild(row);
+      });
+    }
+
+    function renderSysClipboardPicker() {
+      SYSCBL.innerHTML = "";
+      if (!CB_DOCS.length) {
+        let empty = document.createElement("div");
+        empty.className = "text-[10px] text-gray-400 px-1 py-1";
+        empty.innerText = "No clipboard documents saved yet.";
+        SYSCBL.appendChild(empty);
+        return;
+      }
+      CB_DOCS.forEach(doc => {
+        let itemBtn = document.createElement("button");
+        itemBtn.type = "button";
+        itemBtn.className = "w-full text-left px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/5 text-[11px] font-semibold text-gray-200 hover:text-blue-400 active:bg-blue-600/20 truncate";
+        itemBtn.innerText = doc.title;
+        itemBtn.onclick = () => {
+          let start = SYSI.selectionStart ?? SYSI.value.length;
+          let end = SYSI.selectionEnd ?? SYSI.value.length;
+          let before = SYSI.value.slice(0, start);
+          let after = SYSI.value.slice(end);
+          let sep = before && !before.endsWith("\n") ? "\n" : "";
+          SYSI.value = before + sep + doc.body + after;
+          updateSysCharCount();
+          let s = G();
+          if (s) { s.sys = SYSI.value; V(); }
+          SYSCBP.style.display = "none";
+          SYSI.focus();
+        };
+        SYSCBL.appendChild(itemBtn);
+      });
+    }
+
+    CBSB.addEventListener("click", () => {
+      let title = CBTI.value.trim();
+      let body = CBBI.value;
+      if (!title) {
+        CBE.style.display = "block";
+        CBTI.focus();
+        return;
+      }
+      CBE.style.display = "none";
+      CB_DOCS.unshift({
+        id: "cb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        title: title,
+        body: body,
+        updated: Date.now()
+      });
+      saveClipboardDocs();
+      CBTI.value = "";
+      CBBI.value = "";
+      renderClipboardDocs();
+      if (SYSCBP.style.display !== "none") renderSysClipboardPicker();
+    });
+
+    CBTI.addEventListener("input", () => {
+      if (CBTI.value.trim()) CBE.style.display = "none";
+    });
+
+    if (PSYS) PSYS.addEventListener("click", () => {
+      if (SYSCBP.style.display === "none") {
+        renderSysClipboardPicker();
+        SYSCBP.style.display = "flex";
+      } else {
+        SYSCBP.style.display = "none";
+      }
+    });
+
+    if (SYSCBC) SYSCBC.addEventListener("click", () => {
+      SYSCBP.style.display = "none";
     });
 
     function detectProviderPattern(key) {
@@ -676,6 +904,7 @@
         H();
       }
       renderProviderGrid();
+      renderClipboardDocs();
       if (k) triggerCloudSync(state.provider, k);
     });
 
@@ -693,6 +922,7 @@
       T(0);
       TI(0);
       TP(0);
+      TCB(0);
       A("ai", "Online.", 0);
       setTimeout(() => {
         HDR.style.transform = 'translateY(0)';
@@ -718,7 +948,7 @@
       if (s) {
         if (s.sys === undefined) s.sys = "";
         SYSI.value = s.sys;
-        if (CC) CC.innerText = `${s.sys.length}/2000`;
+        if (CC) updateSysCharCount();
         if (s.messages) s.messages.forEach(m => E(m.role, m.text, 0));
       }
       W();
@@ -793,11 +1023,26 @@
       if (s) {
         let e = G();
         if (e) SYSI.value = e.sys || "";
+        updateSysCharCount();
+        SYSCBP.style.display = "none";
         PM.classList.remove("modal-closed");
         PM.classList.add("modal-open");
       } else {
+        SYSCBP.style.display = "none";
         PM.classList.remove("modal-open");
         PM.classList.add("modal-closed");
+      }
+    }
+
+    function TCB(s) {
+      if (s) {
+        CBE.style.display = "none";
+        renderClipboardDocs();
+        CBM.classList.remove("modal-closed");
+        CBM.classList.add("modal-open");
+      } else {
+        CBM.classList.remove("modal-open");
+        CBM.classList.add("modal-closed");
       }
     }
 
@@ -841,6 +1086,8 @@
     RCX.addEventListener("click", () => TR(0));
     PB.addEventListener("click", () => TP(1));
     PCX.addEventListener("click", () => TP(0));
+    CBB.addEventListener("click", () => TCB(1));
+    CBX.addEventListener("click", () => TCB(0));
     SB.addEventListener("click", () => T(1));
     CX.addEventListener("click", () => T(0));
     NB.addEventListener("click", N);
